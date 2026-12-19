@@ -208,19 +208,23 @@
         </div>
       </div>
 
-      <!-- 3 TOMBOL AKSI CEPAT -->
-      <div class="grid grid-cols-3 gap-2.5">
-        <button type="button" onclick="window.openTxModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
-          <div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center"><i data-lucide="plus-circle" class="w-5 h-5"></i></div>
-          <span class="text-xs font-extrabold">Catat</span>
+      <!-- 4 TOMBOL AKSI CEPAT -->
+      <div class="grid grid-cols-4 gap-2">
+        <button type="button" onclick="window.openTxModal()" class="glass-card rounded-2xl p-2.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
+          <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center"><i data-lucide="plus-circle" class="w-5 h-5"></i></div>
+          <span class="text-[11px] font-extrabold">Catat</span>
         </button>
-        <button type="button" onclick="window.openScanModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
-          <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><i data-lucide="scan-line" class="w-5 h-5"></i></div>
-          <span class="text-xs font-extrabold">Scan Struk</span>
+        <button type="button" onclick="window.openScanModal()" class="glass-card rounded-2xl p-2.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center"><i data-lucide="scan-line" class="w-5 h-5"></i></div>
+          <span class="text-[11px] font-extrabold whitespace-nowrap">Scan</span>
         </button>
-        <button type="button" onclick="window.openQuickModal()" class="glass-card rounded-2xl p-3 flex flex-col items-center gap-1.5 active:scale-95 transition">
-          <div class="w-10 h-10 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center"><i data-lucide="mic" class="w-5 h-5"></i></div>
-          <span class="text-xs font-extrabold">Suara/Teks</span>
+        <button type="button" onclick="window.openQuickModal()" class="glass-card rounded-2xl p-2.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
+          <div class="w-9 h-9 rounded-xl bg-violet-100 text-violet-600 flex items-center justify-center"><i data-lucide="mic" class="w-5 h-5"></i></div>
+          <span class="text-[11px] font-extrabold whitespace-nowrap">Suara</span>
+        </button>
+        <button type="button" onclick="window.openShopeeFoodModal()" class="glass-card rounded-2xl p-2.5 flex flex-col items-center gap-1.5 active:scale-95 transition">
+          <div class="w-9 h-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center"><i data-lucide="bike" class="w-5 h-5"></i></div>
+          <span class="text-[11px] font-extrabold whitespace-nowrap">Driver</span>
         </button>
       </div>
 
@@ -560,6 +564,58 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL ORDER SHOPEEFOOD DRIVER ==================== -->
+  <div id="shopeeFoodModal" class="fixed inset-0 z-50 hidden pointer-events-none bg-slate-950/55 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-28 sm:pb-6 space-y-3 shadow-2xl" style="background: var(--modal-bg); color: var(--text-main);">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold flex items-center gap-2">
+          <span class="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center"><i data-lucide="bike" class="w-4 h-4"></i></span>
+          Order ShopeeFood
+        </h3>
+        <button type="button" onclick="window.closeModal('shopeeFoodModal')" class="w-9 h-9 rounded-full glass-soft flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl glass-soft">
+        <button type="button" id="sfTypeCod" onclick="window.setSfType('cod')" class="py-2 rounded-xl text-xs font-extrabold bg-orange-500 text-white">COD (Tunai)</button>
+        <button type="button" id="sfTypeNonCod" onclick="window.setSfType('noncod')" class="py-2 rounded-xl text-xs font-extrabold" style="color: var(--text-muted);">Non-COD (ShopeePay)</button>
+      </div>
+      <div id="sfCodSection" class="space-y-2.5 p-3 rounded-2xl glass-soft border" style="border-color: rgba(249,115,22,0.28);">
+        <div class="text-[11px] font-bold text-orange-600">Talangan Order COD (Tidak dihitung pengeluaran)</div>
+        <input id="sfFoodAmount" type="text" inputmode="numeric" oninput="window.formatRupiahInput(this)" placeholder="Harga Makanan / Talangan (Rp)" class="input-field !text-sm font-extrabold" />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] font-bold block mb-1" style="color: var(--text-muted);">Dari Saldo (ShopeePay)</label>
+            <select id="sfSpayWallet" class="input-field !py-2 !text-xs font-bold"></select>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold block mb-1" style="color: var(--text-muted);">Ke Uang Cash (Tunai)</label>
+            <select id="sfCashWallet" class="input-field !py-2 !text-xs font-bold"></select>
+          </div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] font-bold block mb-1" style="color: var(--text-muted);">Ongkir / Bersih (Rp)</label>
+          <input id="sfFeeAmount" type="text" inputmode="numeric" oninput="window.formatRupiahInput(this)" placeholder="Mis. 8.000" class="input-field !text-sm font-extrabold" />
+        </div>
+        <div>
+          <label class="text-[10px] font-bold block mb-1" style="color: var(--text-muted);">Tip (Opsional)</label>
+          <input id="sfTipAmount" type="text" inputmode="numeric" oninput="window.formatRupiahInput(this)" placeholder="Mis. 5.000" class="input-field !text-sm font-extrabold" />
+        </div>
+      </div>
+      <div>
+        <label class="text-[10px] font-bold block mb-1" style="color: var(--text-muted);">Ongkir + Tip Masuk ke Dompet</label>
+        <select id="sfIncomeWallet" class="input-field !py-2 !text-xs font-bold"></select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="sfDate" type="date" class="input-field !text-xs font-bold" />
+        <input id="sfNote" type="text" placeholder="Catatan (mis. Resto / order)" class="input-field !text-xs" />
+      </div>
+      <button type="button" onclick="window.saveShopeeFoodOrder()" class="w-full py-3 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-extrabold shadow-lg active:scale-95 transition">
+        Simpan Order ShopeeFood
+      </button>
+    </div>
+  </div>
+
   <script>
     (function () {
       'use strict';
@@ -585,6 +641,7 @@
         { name: 'Gaji', emoji: '💼', bg: 'rgba(16,185,129,0.14)', color: '#059669' },
         { name: 'Bonus', emoji: '🎁', bg: 'rgba(34,197,94,0.14)', color: '#16a34a' },
         { name: 'Usaha', emoji: '📈', bg: 'rgba(14,165,233,0.14)', color: '#0284c7' },
+        { name: 'ShopeeFood', emoji: '🛵', bg: 'rgba(249,115,22,0.14)', color: '#ea580c' },
         { name: 'Transfer Masuk', emoji: '💸', bg: 'rgba(99,102,241,0.14)', color: '#4f46e5' },
         { name: 'Lainnya', emoji: '✨', bg: 'rgba(100,116,139,0.14)', color: '#475569' }
       ];
@@ -1624,6 +1681,105 @@
         a.href = URL.createObjectURL(blob);
         a.download = 'catatan-keuangan-keluarga.csv';
         a.click();
+      };
+
+      /* ================= SHOPEEFOOD DRIVER ================= */
+      let currentSfType = 'cod';
+      function findBestWalletId(keywords) {
+        for (const kw of keywords) {
+          const w = state.wallets.find((x) => String(x.name || '').toLowerCase().includes(kw));
+          if (w) return w.id;
+        }
+        return state.wallets[0]?.id || '';
+      }
+      window.setSfType = (type) => {
+        currentSfType = type === 'noncod' ? 'noncod' : 'cod';
+        const isCod = currentSfType === 'cod';
+        const btnCod = $('sfTypeCod'), btnNon = $('sfTypeNonCod'), codSec = $('sfCodSection');
+        if (btnCod) {
+          btnCod.className = isCod ? 'py-2 rounded-xl text-xs font-extrabold bg-orange-500 text-white' : 'py-2 rounded-xl text-xs font-extrabold';
+          btnCod.style.color = isCod ? '#ffffff' : 'var(--text-muted)';
+        }
+        if (btnNon) {
+          btnNon.className = !isCod ? 'py-2 rounded-xl text-xs font-extrabold bg-orange-500 text-white' : 'py-2 rounded-xl text-xs font-extrabold';
+          btnNon.style.color = !isCod ? '#ffffff' : 'var(--text-muted)';
+        }
+        if (codSec) codSec.classList.toggle('hidden', !isCod);
+        if ($('sfIncomeWallet')) {
+          $('sfIncomeWallet').value = isCod
+            ? findBestWalletId(['tunai driver', 'tunai', 'cash'])
+            : findBestWalletId(['shopeepay driver', 'shopeepay', 'shopee']);
+        }
+      };
+      window.openShopeeFoodModal = () => {
+        const spayId = findBestWalletId(['shopeepay driver', 'shopeepay', 'shopee']);
+        const cashId = findBestWalletId(['tunai driver', 'tunai', 'cash']);
+        populateWalletOptions('sfSpayWallet', spayId);
+        populateWalletOptions('sfCashWallet', cashId);
+        populateWalletOptions('sfIncomeWallet', cashId);
+        if ($('sfFoodAmount')) $('sfFoodAmount').value = '';
+        if ($('sfFeeAmount')) $('sfFeeAmount').value = '';
+        if ($('sfTipAmount')) $('sfTipAmount').value = '';
+        if ($('sfDate')) $('sfDate').value = new Date().toISOString().slice(0, 10);
+        if ($('sfNote')) $('sfNote').value = '';
+        window.setSfType('cod');
+        window.openModal('shopeeFoodModal');
+      };
+      window.saveShopeeFoodOrder = () => {
+        const foodAmt = currentSfType === 'cod' ? window.parseRupiahInput($('sfFoodAmount')?.value) : 0;
+        const feeAmt = window.parseRupiahInput($('sfFeeAmount')?.value);
+        const tipAmt = window.parseRupiahInput($('sfTipAmount')?.value);
+        const totalIncome = feeAmt + tipAmt;
+        const date = $('sfDate')?.value || new Date().toISOString().slice(0, 10);
+        const rawNote = ($('sfNote')?.value || '').trim();
+
+        if (currentSfType === 'cod' && foodAmt <= 0 && totalIncome <= 0) {
+          return showToast('Isi harga makanan atau ongkir/tip');
+        }
+        if (currentSfType === 'noncod' && totalIncome <= 0) {
+          return showToast('Isi ongkir / pendapatan bersih');
+        }
+
+        // Jika COD & ada nominal makanan, pindahkan saldo ShopeePay -> Tunai (bukan pengeluaran)
+        if (currentSfType === 'cod' && foodAmt > 0) {
+          const spayId = $('sfSpayWallet')?.value;
+          const cashId = $('sfCashWallet')?.value;
+          if (!spayId || !cashId || spayId === cashId) {
+            return showToast('Pilih 2 dompet berbeda (ShopeePay & Tunai)');
+          }
+          const wSpay = state.wallets.find((w) => w.id === spayId);
+          const wCash = state.wallets.find((w) => w.id === cashId);
+          if (wSpay && wCash) {
+            wSpay.balance = (Number(wSpay.balance) || 0) - foodAmt;
+            wCash.balance = (Number(wCash.balance) || 0) + foodAmt;
+          }
+        }
+
+        // Catat ongkir + tip sebagai pemasukan bersih kategori ShopeeFood
+        if (totalIncome > 0) {
+          const incWalletId = $('sfIncomeWallet')?.value || state.wallets[0]?.id;
+          const modeLabel = currentSfType === 'cod' ? 'COD' : 'Non-COD';
+          const noteParts = [`Order ${modeLabel}`];
+          if (foodAmt > 0) noteParts.push(`talangan ${formatRp(foodAmt)}`);
+          if (tipAmt > 0) noteParts.push(`tip ${formatRp(tipAmt)}`);
+          if (rawNote) noteParts.push(rawNote);
+
+          state.transactions.push({
+            id: 'tx_' + Date.now(),
+            type: 'income',
+            amount: totalIncome,
+            walletId: incWalletId,
+            user: 'Dicky',
+            category: 'ShopeeFood',
+            date,
+            note: noteParts.join(' • ')
+          });
+          applyBalanceDelta(incWalletId, 'income', totalIncome, 1);
+        }
+
+        window.closeModal('shopeeFoodModal');
+        saveAndSync();
+        showToast(totalIncome > 0 ? `Order tersimpan! (+${formatRp(totalIncome)})` : 'Talangan COD dipindahkan!');
       };
 
       /* ================= INIT ================= */
