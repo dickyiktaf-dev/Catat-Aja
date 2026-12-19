@@ -420,7 +420,7 @@
       <!-- 6. Cadangkan & Pulihkan Data (.json) -->
       <div class="space-y-2 pt-2 border-t" style="border-color: var(--border-color);">
         <div class="text-[11px] font-extrabold uppercase tracking-wider" style="color: var(--text-muted);">6. Cadangkan &amp; Pulihkan Data (.json)</div>
-        <p class="text-[11px]" style="color: var(--text-muted);">Unduh seluruh data aplikasi (dompet, transaksi, piutang, anggaran, tagihan, target, kategori custom) ke 1 file JSON. Saat dipulihkan, data otomatis disinkronkan ke baris <b>main</b> di Supabase.</p>
+        <p class="text-[11px]" style="color: var(--text-muted);">Unduh seluruh data aplikasi (dompet, transaksi, piutang, anggaran, tagihan, target, kategori custom) ke 1 file JSON. Saat dipulihkan, data otomatis disinkronkan ke baris <b>main_family</b> di Supabase.</p>
         <input id="restoreFileInput" type="file" accept=".json,application/json" onchange="window.handleRestoreFile(event)" class="hidden" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button type="button" onclick="window.backupDataJson()" class="btn-primary py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition">
@@ -756,13 +756,15 @@
             : 'text-[11px] font-semibold p-2.5 rounded-xl glass-soft break-words';
         }
       }
+      let isPushing = false;
+
       async function pullFromSupabase(isManual) {
-        if (isRestoring && !isManual) return false;
+        if ((isRestoring || isPushing) && !isManual) return false;
         const url = cleanSbUrl(prefs.sbUrl);
         const key = cleanSbKey(prefs.sbKey);
         if (!url || !key) { setCloudStatus(false, 'Belum terhubung ke Cloud.'); return false; }
         try {
-          const res = await fetch(`${url}/rest/v1/keluarga_state?id=in.(main,main_family)&select=id,data,payload,updated_at`, {
+          const res = await fetch(`${url}/rest/v1/keluarga_state?id=eq.main_family&select=id,data,payload,updated_at`, {
             method: 'GET',
             headers: getSbHeaders(key)
           });
@@ -773,21 +775,17 @@
             return false;
           }
           const rows = await res.json();
-          let best = null; let bestScore = -1; let bestId = '';
-          if (Array.isArray(rows)) {
-            rows.forEach((row) => {
-              const candidate = row.data && typeof row.data === 'object' ? row.data : (row.payload && typeof row.payload === 'object' ? row.payload : null);
-              if (!candidate) return;
-              const sc = stateScore(candidate);
-              if (sc > bestScore) { bestScore = sc; best = candidate; bestId = row.id; }
-            });
-          }
-          if (best && (bestScore >= stateScore(state) || isManual)) {
-            state = normalizeState(best);
+          const row = Array.isArray(rows) && rows.length ? rows[0] : null;
+          const candidate = row
+            ? (row.payload && typeof row.payload === 'object' ? row.payload : (row.data && typeof row.data === 'object' ? row.data : null))
+            : null;
+
+          if (candidate && (stateScore(candidate) >= stateScore(state) || isManual)) {
+            state = normalizeState(candidate);
             saveLocal();
             renderAll();
           }
-          setCloudStatus(true, `Terhubung (${bestId || 'main'}) • ${state.transactions.length} transaksi • ${state.wallets.length} dompet • ${state.debts.length} piutang`);
+          setCloudStatus(true, `Terhubung (main_family) • ${state.transactions.length} transaksi • ${state.wallets.length} dompet • ${state.debts.length} piutang`);
           if (isManual) showToast('Sinkronisasi Cloud berhasil!');
           return true;
         } catch (e) {
@@ -800,11 +798,17 @@
         const url = cleanSbUrl(prefs.sbUrl);
         const key = cleanSbKey(prefs.sbKey);
         if (!url || !key) return { ok: false, skipped: true };
+        isPushing = true;
         try {
           const res = await fetch(`${url}/rest/v1/keluarga_state?on_conflict=id`, {
             method: 'POST',
             headers: Object.assign(getSbHeaders(key), { Prefer: 'resolution=merge-duplicates,return=minimal' }),
-            body: JSON.stringify([{ id: 'main', data: state, updated_at: new Date().toISOString() }])
+            body: JSON.stringify([{
+              id: 'main_family',
+              payload: state,
+              data: state,
+              updated_at: new Date().toISOString()
+            }])
           });
           if (!res.ok) {
             const errTxt = await res.text();
@@ -813,6 +817,8 @@
           return { ok: true };
         } catch (e) {
           return { ok: false, error: e.message || String(e) };
+        } finally {
+          setTimeout(() => { isPushing = false; }, 1500);
         }
       }
       function saveAndSync() {
@@ -1559,8 +1565,8 @@
             setBackupStatus(`Memulihkan ${summary} & menyinkronkan ke Supabase...`, false);
             const pushRes = await pushToSupabase();
             if (pushRes && pushRes.ok) {
-              setCloudStatus(true, `Terhubung (main) • ${state.transactions.length} transaksi • ${state.wallets.length} dompet • ${state.debts.length} piutang`);
-              setBackupStatus(`✅ Berhasil dipulihkan (${summary}) dan langsung disinkronkan ke baris 'main' Supabase!`, false);
+              setCloudStatus(true, `Terhubung (main_family) • ${state.transactions.length} transaksi • ${state.wallets.length} dompet • ${state.debts.length} piutang`);
+              setBackupStatus(`✅ Berhasil dipulihkan (${summary}) dan langsung disinkronkan ke baris 'main_family' Supabase!`, false);
               showToast(`Pulih & sinkron ke Cloud! (${state.transactions.length} transaksi)`);
             } else {
               setBackupStatus(`Data lokal dipulihkan (${summary}), gagal kirim ke Supabase: ${pushRes?.error || 'cek koneksi'}.`, true);
