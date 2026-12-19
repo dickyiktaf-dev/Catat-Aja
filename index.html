@@ -1413,10 +1413,40 @@
         const apiKey = (prefs.geminiKey || '').trim();
         if (!apiKey) return setSt('Isi Gemini API Key terlebih dahulu di menu Pengaturan (⚙️).', true);
 
-        setSt('Mengompresi foto & membaca struk dengan Gemini AI...', false);
+        setSt('Mencari model Gemini aktif & membaca struk...', false);
         try {
           const base64 = await compressImageToJpegBase64(file);
-          const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+
+          // Ambil daftar model yang aktif untuk API Key ini secara otomatis
+          let models = [];
+          try {
+            const mRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+            if (mRes.ok) {
+              const mData = await mRes.json();
+              const available = (mData.models || [])
+                .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                .map((m) => String(m.name || '').replace(/^models\//, ''))
+                .filter((n) => n && n.includes('gemini') && !n.includes('embedding') && !n.includes('aqa') && !n.includes('tts') && !n.includes('image-generation'));
+              // Prioritaskan model flash terbaru (non-lite/non-thinking dulu, lalu lainnya)
+              available.sort((a, b) => {
+                const score = (n) => {
+                  let s = 0;
+                  if (n.includes('flash')) s += 100;
+                  if (n.includes('pro')) s += 50;
+                  if (n.includes('lite')) s -= 10;
+                  if (n.includes('exp') || n.includes('preview')) s -= 5;
+                  return s;
+                };
+                return score(b) - score(a);
+              });
+              models = available.slice(0, 6);
+            }
+          } catch (_) {}
+
+          if (!models.length) {
+            models = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+          }
+
           const prompt = 'Baca struk belanja Indonesia ini dan kembalikan JSON murni tanpa teks lain: {"total": angka_integer, "store": "nama toko", "category": "Makan & Minum | Belanja | Tagihan | Transportasi | Kesehatan | Rumah | Lainnya", "date": "YYYY-MM-DD"}. Jika tidak terbaca isi total 0.';
           let errors = [];
           let parsed = null;
