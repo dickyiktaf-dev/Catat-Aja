@@ -516,6 +516,10 @@
       </select>
       <input id="debtName" type="text" placeholder="Nama orang / keperluan" class="input-field !text-xs font-bold" />
       <input id="debtAmount" type="text" inputmode="numeric" oninput="window.formatRupiahInput(this)" placeholder="Nominal (Rp)" class="input-field font-extrabold" />
+      <div>
+        <label class="text-[11px] font-bold block mb-1" style="color: var(--text-muted);">Jatuh Tempo (Opsional)</label>
+        <input id="debtDueDate" type="date" class="input-field !text-xs font-bold" />
+      </div>
       <button type="button" onclick="window.saveDebt()" class="btn-primary w-full py-3 rounded-2xl text-xs font-extrabold">Simpan Piutang / Hutang</button>
     </div>
   </div>
@@ -1016,13 +1020,34 @@
           const isPaid = !!d.paid;
           const kindTxt = d.kind === 'hutang' ? 'Hutang' : 'Piutang';
           const statusCls = isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700';
+          let dueHtml = '';
+          if (d.dueDate) {
+            const parts = String(d.dueDate).split('-');
+            const fmtDue = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : d.dueDate;
+            if (!isPaid) {
+              const today = new Date(); today.setHours(0, 0, 0, 0);
+              const dueObj = new Date(d.dueDate + 'T00:00:00');
+              const diffDays = Math.round((dueObj - today) / 86400000);
+              if (diffDays < 0) {
+                dueHtml = ` • <span class="font-extrabold text-rose-600">Lewat ${Math.abs(diffDays)} hari (${fmtDue})</span>`;
+              } else if (diffDays === 0) {
+                dueHtml = ` • <span class="font-extrabold text-orange-600">Jatuh tempo hari ini!</span>`;
+              } else if (diffDays <= 3) {
+                dueHtml = ` • <span class="font-extrabold text-orange-600">H-${diffDays} (${fmtDue})</span>`;
+              } else {
+                dueHtml = ` • <span>JT: ${fmtDue}</span>`;
+              }
+            } else {
+              dueHtml = ` • <span>JT: ${fmtDue}</span>`;
+            }
+          }
           return `<div class="flex items-center justify-between gap-2 p-3 rounded-2xl glass-soft text-xs ${isPaid ? 'opacity-70' : ''}">
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-bold truncate ${isPaid ? 'line-through' : ''}">🤝 ${escHtml(label)}</span>
                 <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${statusCls}">${isPaid ? 'Lunas' : 'Belum Lunas'}</span>
               </div>
-              <div class="text-[10px] mt-0.5" style="color: var(--text-muted);">${kindTxt}${isPaid && d.paidWallet ? ` • ${escHtml(d.paidWallet)}` : ''}${isPaid && d.paidDate ? ` • ${escHtml(d.paidDate)}` : ''}</div>
+              <div class="text-[10px] mt-0.5" style="color: var(--text-muted);">${kindTxt}${dueHtml}${isPaid && d.paidWallet ? ` • ${escHtml(d.paidWallet)}` : ''}${isPaid && d.paidDate ? ` • ${escHtml(d.paidDate)}` : ''}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="font-extrabold text-orange-600 whitespace-nowrap">${formatRp(d.amount)}</span>
@@ -1291,14 +1316,16 @@
         $('debtKind').value = 'piutang';
         $('debtName').value = '';
         $('debtAmount').value = '';
+        if ($('debtDueDate')) $('debtDueDate').value = '';
         window.openModal('debtModal');
       };
       window.saveDebt = () => {
         const kind = $('debtKind').value === 'hutang' ? 'hutang' : 'piutang';
         const name = ($('debtName').value || '').trim();
         const amount = window.parseRupiahInput($('debtAmount').value);
+        const dueDate = ($('debtDueDate')?.value || '').trim();
         if (!name || !amount) return showToast('Lengkapi nama & nominal');
-        state.debts.push({ id: 'db_' + Date.now(), kind, name, amount, paid: false });
+        state.debts.push({ id: 'db_' + Date.now(), kind, name, amount, dueDate, paid: false });
         window.closeModal('debtModal');
         saveAndSync();
         showToast('Piutang / hutang dicatat');
