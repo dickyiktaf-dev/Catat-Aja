@@ -694,6 +694,13 @@
         else if (h >= 15 && h < 18) g = 'Selamat Sore';
         if ($('greetingText')) $('greetingText').textContent = `${g} • WIB`;
       }
+      function getTodayLocal() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
       function cleanSbUrl(url) { return String(url || '').trim().replace(/\/+$/, ''); }
       function cleanSbKey(key) { return String(key || '').trim(); }
       function getSbHeaders(key) {
@@ -1270,7 +1277,7 @@
           $('txId').value = '';
           $('txAmount').value = '';
           $('txCategory').value = 'Makan & Minum';
-          $('txDate').value = new Date().toISOString().slice(0, 10);
+          $('txDate').value = getTodayLocal();
           $('txNote').value = '';
           $('txDeleteBtn').classList.add('hidden');
           window.setTxType('expense');
@@ -1284,7 +1291,7 @@
         const walletId = $('txWallet').value || state.wallets[0]?.id;
         const user = $('txUser').value || 'Dicky';
         const category = ($('txCategory').value || '').trim() || (currentTxType === 'income' ? 'Gaji' : currentTxType === 'debt' ? 'Piutang / Kasbon' : 'Lainnya');
-        const date = $('txDate').value || new Date().toISOString().slice(0, 10);
+        const date = $('txDate').value || getTodayLocal();
         const note = ($('txNote').value || '').trim();
         if (id) {
           const idx = state.transactions.findIndex((t) => t.id === id);
@@ -1464,7 +1471,7 @@
         const walletId = $('settleWallet').value || state.wallets[0]?.id;
         const amount = window.parseRupiahInput($('settleAmount').value) || Number(d.amount) || 0;
         const w = state.wallets.find((x) => x.id === walletId);
-        const today = new Date().toISOString().slice(0, 10);
+        const today = getTodayLocal();
         const txType = dir === 'in' ? 'income' : 'expense';
         applyBalanceDelta(walletId, txType, amount, 1);
         state.transactions.push({
@@ -1762,7 +1769,7 @@
       }
       window.backupDataJson = () => {
         try {
-          const today = new Date().toISOString().slice(0, 10);
+          const today = getTodayLocal();
           const payload = {
             app: 'Catatan Keuangan Keluarga',
             version: 4,
