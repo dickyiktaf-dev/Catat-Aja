@@ -526,8 +526,8 @@
         <button type="button" onclick="window.startVoiceInput()" class="px-4 py-3 rounded-2xl bg-violet-100 text-violet-700 text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition">
           <i data-lucide="mic" class="w-4 h-4"></i> Bicara
         </button>
-        <button type="button" onclick="window.parseQuickInput()" class="btn-primary flex-1 py-3 rounded-2xl text-xs font-bold active:scale-95 transition">
-          Proses &amp; Isi Form
+        <button type="button" id="quickSubmitBtn" onclick="window.parseQuickInput()" class="btn-primary flex-1 py-3 rounded-2xl text-xs font-bold active:scale-95 transition">
+          Proses &amp; Simpan
         </button>
       </div>
     </div>
@@ -1659,36 +1659,117 @@
           showToast('Gagal memulai mikrofon');
         }
       };
-      window.parseQuickInput = () => {
+      window.parseQuickInput = async () => {
         const raw = ($('quickText').value || '').trim();
         if (!raw) return showToast('Ketik atau ucapkan transaksi dulu');
-        const lower = raw.toLowerCase();
-        const isInc = /gaji|bonus|dapat|terima|masuk|profit|untung|transfer masuk/.test(lower);
-        let amount = 0;
-        const mJt = lower.match(/(\d+(?:[.,]\d+)?)\s*(jt|juta)/);
-        const mRb = lower.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|k)\b/);
-        if (mJt) amount = Math.round(parseFloat(mJt[1].replace(',', '.')) * 1000000);
-        else if (mRb) amount = Math.round(parseFloat(mRb[1].replace(',', '.')) * 1000);
-        else {
-          const digits = raw.replace(/\./g, '').match(/\d+/);
-          if (digits) amount = parseInt(digits[0], 10);
+        const btn = $('quickSubmitBtn');
+        const vs = $('voiceStatus');
+        const setBusy = (busy, msg) => {
+          if (btn) {
+            btn.disabled = busy;
+            btn.textContent = busy ? 'Menyimpan...' : 'Proses & Simpan';
+          }
+          if (vs && msg) {
+            vs.textContent = msg;
+            vs.classList.remove('hidden');
+          }
+        };
+
+        // Fallback parser lokal (regex)
+        const parseLocal = (text) => {
+          const lower = text.toLowerCase();
+          const isInc = /gaji|bonus|dapat|terima|masuk|profit|untung|transfer masuk/.test(lower);
+          let amount = 0;
+          const mJt = lower.match(/(\d+(?:[.,]\d+)?)\s*(jt|juta)/);
+          const mRb = lower.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|k)\b/);
+          if (mJt) amount = Math.round(parseFloat(mJt[1].replace(',', '.')) * 1000000);
+          else if (mRb) amount = Math.round(parseFloat(mRb[1].replace(',', '.')) * 1000);
+          else {
+            const digits = text.replace(/\./g, '').match(/\d+/);
+            if (digits) amount = parseInt(digits[0], 10);
+          }
+          let cat = isInc ? 'Gaji' : 'Lainnya';
+          if (!isInc) {
+            if (/makan|kopi|nasi|bakso|ayam|minum|jajan|warung/.test(lower)) cat = 'Makan & Minum';
+            else if (/belanja|indomaret|alfamart|supermarket|pasar|baju/.test(lower)) cat = 'Belanja';
+            else if (/listrik|pln|air|pdam|wifi|internet|pulsa|kuota|tagihan/.test(lower)) cat = 'Tagihan';
+            else if (/bensin|pertalite|pertamax|ojek|grab|gojek|tol|parkir/.test(lower)) cat = 'Transportasi';
+            else if (/obat|dokter|apotek|klinik|rs|sehat/.test(lower)) cat = 'Kesehatan';
+          }
+          // Deteksi dompet dari teks jika disebut
+          let walletId = state.wallets[0]?.id || 'w_cash';
+          for (const w of state.wallets) {
+            const wn = String(w.name || '').toLowerCase();
+            if (wn && lower.includes(wn)) { walletId = w.id; break; }
+          }
+          return { type: isInc ? 'income' : 'expense', amount, category: cat, walletId, note: text, user: lower.includes('istri') ? 'Istri' : 'Dicky' };
+        };
+
+        let result = parseLocal(raw);
+        const apiKey = (prefs.geminiKey || '').trim();
+        if (apiKey) {
+          setBusy(true, 'Memproses dengan AI...');
+          try {
+            const walletNames = state.wallets.map((w) => w.name).join(', ');
+            const prompt = `Ubah kalimat transaksi Indonesia ini menjadi JSON murni tanpa teks lain: {"type":"expense|income","amount":angka_integer,"category":"Makan & Minum|Belanja|Tagihan|Transportasi|Rumah|Kesehatan|Hiburan|Pendidikan|Gaji|Bonus|Usaha|Transfer Masuk|Lainnya","wallet":"pilih yang cocok dari: ${walletNames}","user":"Dicky|Istri","note":"ringkasan singkat"}. Kalimat: "${raw}"`;
+            const model = prefs.geminiModel || 'gemini-2.5-flash-lite';
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            });
+            if (res.ok) {
+              const json = await res.json();
+              const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const match = txt.match(/\{[\s\S]*\}/);
+              if (match) {
+                const ai = JSON.parse(match[0]);
+                const amt = Number(ai.amount) || 0;
+                if (amt > 0) {
+                  let matchedWalletId = result.walletId;
+                  if (ai.wallet) {
+                    const pw = String(ai.wallet).toLowerCase();
+                    const mw = state.wallets.find((w) => String(w.name || '').toLowerCase().includes(pw));
+                    if (mw) matchedWalletId = mw.id;
+                  }
+                  result = {
+                    type: ai.type === 'income' ? 'income' : 'expense',
+                    amount: Math.round(amt),
+                    category: ai.category || result.category,
+                    walletId: matchedWalletId,
+                    user: ai.user === 'Istri' ? 'Istri' : result.user,
+                    note: (ai.note || raw).trim()
+                  };
+                }
+              }
+            }
+          } catch (_) {
+            // Fallback ke hasil regex lokal
+          }
         }
-        let cat = isInc ? 'Gaji' : 'Lainnya';
-        if (!isInc) {
-          if (/makan|kopi|nasi|bakso|ayam|minum|jajan|warung/.test(lower)) cat = 'Makan & Minum';
-          else if (/belanja|indomaret|alfamart|supermarket|pasar|baju/.test(lower)) cat = 'Belanja';
-          else if (/listrik|pln|air|pdam|wifi|internet|pulsa|kuota|tagihan/.test(lower)) cat = 'Tagihan';
-          else if (/bensin|pertalite|pertamax|ojek|grab|gojek|tol|parkir/.test(lower)) cat = 'Transportasi';
-          else if (/obat|dokter|apotek|klinik|rs|sehat/.test(lower)) cat = 'Kesehatan';
+
+        setBusy(false, '');
+        if (!result.amount || result.amount <= 0) {
+          showToast('Nominal tidak terbaca, sebutkan angkanya (mis. 25rb)');
+          return;
         }
+
+        const date = getTodayLocal();
+        state.transactions.push({
+          id: 'tx_' + Date.now(),
+          type: result.type,
+          amount: result.amount,
+          walletId: result.walletId,
+          user: result.user,
+          category: result.category,
+          date,
+          note: result.note
+        });
+        applyBalanceDelta(result.walletId, result.type, result.amount, 1);
         window.closeModal('quickModal');
-        window.openTxModal();
-        window.setTxType(isInc ? 'income' : 'expense');
-        $('txAmount').value = formatNumberDots(amount);
-        $('txCategory').value = cat;
-        $('txNote').value = raw;
-        renderTxCategoryGrid();
-        showToast('Form otomatis terisi!');
+        saveAndSync();
+        const wObj = state.wallets.find((x) => x.id === result.walletId);
+        showToast(`Tersimpan! ${result.type === 'income' ? '+' : '-'}${formatRp(result.amount)} (${result.category}${wObj ? ' • ' + wObj.name : ''})`);
       };
 
       /* ================= SETTINGS & CUSTOM CATEGORIES ================= */
